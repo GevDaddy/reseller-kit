@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reseller Kit — Inventory & Profit Tracker</title>
+<style>
+  :root { --bg:#f7f6f2; --card:#fff; --ink:#1d1d1b; --muted:#6b6b66; --line:#e4e2da; --accent:#2f6f4f; --accent2:#e9f2ec; --bad:#b3412e; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:20px 24px 0; max-width:1200px; margin:auto; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  header p { margin:0; color:var(--muted); }
+  nav { display:flex; gap:6px; margin:16px 0 0; flex-wrap:wrap; }
+  nav button { border:1px solid var(--line); background:var(--card); padding:8px 14px; border-radius:999px; cursor:pointer; font:inherit; }
+  nav button.on { background:var(--accent); color:#fff; border-color:var(--accent); }
+  main { max-width:1200px; margin:auto; padding:16px 24px 48px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; }
+  .stat { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .stat .v { font-size:24px; font-weight:650; }
+  .stat .l { color:var(--muted); font-size:13px; }
+  .neg { color:var(--bad); }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.03em; cursor:pointer; }
+  td.num, th.num { text-align:right; }
+  .scroll { overflow-x:auto; }
+  form.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; }
+  label { display:flex; flex-direction:column; font-size:12px; color:var(--muted); gap:3px; }
+  input, select, textarea { font:inherit; padding:7px 8px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink); }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .btn { border:0; background:var(--accent); color:#fff; padding:8px 14px; border-radius:8px; cursor:pointer; font:inherit; }
+  .btn.ghost { background:var(--accent2); color:var(--accent); }
+  .btn.small { padding:3px 8px; font-size:13px; }
+  .btn.danger { background:#f6e3df; color:var(--bad); }
+  .pill { display:inline-block; padding:1px 8px; border-radius:999px; font-size:12px; background:#eee; }
+  .pill.listed { background:#e6eefb; } .pill.sold { background:var(--accent2); color:var(--accent); } .pill.unlisted { background:#f6efdc; }
+  .hidden { display:none; }
+  h2 { font-size:16px; margin:0 0 10px; }
+  .muted { color:var(--muted); font-size:13px; }
+  .bars div { display:flex; align-items:center; gap:8px; margin:4px 0; font-size:13px; }
+  .bars span.b { height:10px; background:var(--accent); border-radius:4px; }
+  .bars span.n { min-width:140px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Reseller Kit Tracker</h1>
+  <p>Free inventory, sales and expense tracker for thrift and resale sellers. Your data stays in this browser — export CSV to back it up.</p>
+  <nav>
+    <button data-tab="dash" class="on">Dashboard</button>
+    <button data-tab="inv">Inventory</button>
+    <button data-tab="exp">Expenses</button>
+    <button data-tab="data">Import / Export</button>
+  </nav>
+</header>
+<main>
+
+<!-- DASHBOARD -->
+<section id="dash">
+  <div class="card row">
+    <label>From <input type="date" id="from"></label>
+    <label>To <input type="date" id="to"></label>
+    <button class="btn ghost" data-range="month">This month</button>
+    <button class="btn ghost" data-range="year">This year</button>
+    <button class="btn ghost" data-range="all">All time</button>
+  </div>
+  <div class="stats" id="stats"></div>
+  <div class="stats" style="margin-top:16px">
+    <div class="card"><h2>Profit by source</h2><div class="bars" id="bySource"></div></div>
+    <div class="card"><h2>Profit by category</h2><div class="bars" id="byCategory"></div></div>
+    <div class="card"><h2>Profit by platform</h2><div class="bars" id="byPlatform"></div></div>
+  </div>
+  <div class="card"><h2>Slow movers <span class="muted">(listed 60+ days)</span></h2><div class="scroll" id="slow"></div></div>
+</section>
+
+<!-- INVENTORY -->
+<section id="inv" class="hidden">
+  <div class="card">
+    <h2 id="invFormTitle">Add item</h2>
+    <form id="invForm" class="grid">
+      <label>SKU <input name="sku" placeholder="auto"></label>
+      <label style="grid-column:span 2">Title <input name="title" required maxlength="140"></label>
+      <label>Category <select name="category"></select></label>
+      <label>Brand <input name="brand"></label>
+      <label>Size <input name="size"></label>
+      <label>Condition <select name="condition"></select></label>
+      <label>Source <input name="source" list="sources" placeholder="e.g. Goodwill"></label>
+      <label>Acquired <input type="date" name="acquired_date"></label>
+      <label>Cost $ <input type="number" step="0.01" min="0" name="cost"></label>
+      <label>List price $ <input type="number" step="0.01" min="0" name="list_price"></label>
+      <label>Status <select name="status"></select></label>
+      <label>Platform <select name="platform"></select></label>
+      <label>Sold date <input type="date" name="sold_date"></label>
+      <label>Sold price $ <input type="number" step="0.01" min="0" name="sold_price"></label>
+      <label>Fees $ <input type="number" step="0.01" min="0" name="fees"></label>
+      <label>Shipping $ <input type="number" step="0.01" min="0" name="shipping"></label>
+      <label style="grid-column:1/-1">Notes <input name="notes"></label>
+      <div class="row" style="grid-column:1/-1">
+        <button class="btn" type="submit">Save item</button>
+        <button class="btn ghost hidden" type="button" id="invCancel">Cancel edit</button>
+      </div>
+    </form>
+    <datalist id="sources"></datalist>
+  </div>
+  <div class="card">
+    <div class="row" style="margin-bottom:10px">
+      <input id="invSearch" placeholder="Search title, brand, SKU, notes…" style="flex:1;min-width:200px">
+      <select id="invStatus"><option value="">All statuses</option></select>
+      <span class="muted" id="invCount"></span>
+    </div>
+    <div class="scroll"><table id="invTable"></table></div>
+  </div>
+</section>
+
+<!-- EXPENSES -->
+<section id="exp" class="hidden">
+  <div class="card">
+    <h2>Add expense</h2>
+    <form id="expForm" class="grid">
+      <label>Date <input type="date" name="date" required></label>
+      <label>Category <select name="category"></select></label>
+      <label>Amount $ <input type="number" step="0.01" min="0" name="amount" required></label>
+      <label>Vendor <input name="vendor"></label>
+      <label style="grid-column:span 2">Notes <input name="notes"></label>
+      <div class="row" style="grid-column:1/-1"><button class="btn" type="submit">Add expense</button></div>
+    </form>
+  </div>
+  <div class="card"><div class="scroll"><table id="expTable"></table></div></div>
+</section>
+
+<!-- DATA -->
+<section id="data" class="hidden">
+  <div class="card">
+    <h2>Export</h2>
+    <p class="muted">Download CSVs in the shared Reseller Kit format. The Claude skills in this repo read and write these same files.</p>
+    <div class="row">
+      <button class="btn" id="expInv">Download inventory.csv</button>
+      <button class="btn" id="expExp">Download expenses.csv</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Import</h2>
+    <p class="muted">Pick an inventory.csv or expenses.csv. Rows with an existing SKU are updated; new rows are added.</p>
+    <div class="row">
+      <label>Inventory CSV <input type="file" accept=".csv,text/csv" id="impInv"></label>
+      <label>Expenses CSV <input type="file" accept=".csv,text/csv" id="impExp"></label>
+    </div>
+    <p id="impMsg" class="muted"></p>
+  </div>
+  <div class="card">
+    <h2>Try it / reset</h2>
+    <div class="row">
+      <button class="btn ghost" id="demo">Load sample data</button>
+      <button class="btn danger" id="wipe">Delete all data in this browser</button>
+    </div>
+  </div>
+</section>
+</main>
+
+<script>
+const INV_COLS = ["sku","title","category","brand","size","condition","source","acquired_date","cost","list_price","status","platform","sold_date","sold_price","fees","shipping","notes"];
+const EXP_COLS = ["date","category","amount","vendor","notes"];
+const OPTS = {
+  category: ["Clothing","Shoes","Home","Electronics","Toys","Books","Collectibles","Jewelry","Other"],
+  condition: ["New with tags","New","Like new","Good","Fair","For parts"],
+  status: ["unlisted","listed","sold","donated","kept"],
+  platform: ["","eBay","Poshmark","Mercari","Depop","Facebook","Etsy","In store","Other"],
+  expCategory: ["Supplies","Shipping","Fees","Mileage","Rent","Software","Advertising","Equipment","Other"]
+};
+const NUM_INV = ["cost","list_price","sold_price","fees","shipping"];
+
+// ---------- storage ----------
+const store = {
+  get(k){ try { return JSON.parse(localStorage.getItem("rk_"+k)) || []; } catch(e){ return mem[k] || []; } },
+  set(k,v){ mem[k]=v; try { localStorage.setItem("rk_"+k, JSON.stringify(v)); } catch(e){} }
+};
+const mem = {};
+let inv = store.get("inv"), exp = store.get("exp");
+const save = () => { store.set("inv",inv); store.set("exp",exp); render(); };
+
+// ---------- helpers ----------
+const $ = s => document.querySelector(s);
+const n = v => { const x = parseFloat(v); return isFinite(x) ? x : 0; };
+const money = v => (v<0?"-":"") + "$" + Math.abs(v).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today = () => new Date().toISOString().slice(0,10);
+const days = (a,b) => Math.round((new Date(b) - new Date(a)) / 864e5);
+const profit = r => n(r.sold_price) - n(r.cost) - n(r.fees) - n(r.shipping);
+
+function nextSku(date){
+  const d = (date || today()).replace(/-/g,"").slice(2);
+  let max = 0;
+  inv.forEach(r => { if ((r.sku||"").startsWith(d+"-")) max = Math.max(max, parseInt(r.sku.split("-")[1])||0); });
+  return d + "-" + String(max+1).padStart(3,"0");
+}
+
+function fillSelect(sel, list){ sel.innerHTML = list.map(o => `<option value="${esc(o)}">${esc(o||"—")}</option>`).join(""); }
+
+// ---------- CSV ----------
+function toCSV(rows, cols){
+  const q = v => { v = String(v ?? ""); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g,'""') + '"' : v; };
+  return [cols.join(","), ...rows.map(r => cols.map(c => q(r[c])).join(","))].join("\n");
+}
+function parseCSV(text){
+  const rows = []; let row = [], f = "", i = 0, inQ = false;
+  text = text.replace(/^﻿/,"");
+  while (i < text.length){
+    const c = text[i];
+    if (inQ){
+      if (c === '"'){ if (text[i+1] === '"'){ f += '"'; i++; } else inQ = false; }
+      else f += c;
+    } else {
+      if (c === '"') inQ = true;
+      else if (c === ","){ row.push(f); f = ""; }
+      else if (c === "\n" || c === "\r"){ if (c === "\r" && text[i+1] === "\n") i++; row.push(f); rows.push(row); row = []; f = ""; }
+      else f += c;
+    }
+    i++;
+  }
+  if (f !== "" || row.length){ row.push(f); rows.push(row); }
+  const head = (rows.shift() || []).map(h => h.trim().toLowerCase());
+  return rows.filter(r => r.some(x => x.trim() !== "")).map(r => Object.fromEntries(head.map((h,j) => [h, (r[j]||"").trim()])));
+}
+function download(name, text){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], {type:"text/csv"}));
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// ---------- tabs ----------
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll("main > section").forEach(s => s.classList.toggle("hidden", s.id !== b.dataset.tab));
+});
+
+// ---------- dashboard ----------
+function setRange(kind){
+  const d = new Date(), y = d.getFullYear(), m = String(d.getMonth()+1).padStart(2,"0");
+  $("#from").value = kind === "month" ? `${y}-${m}-01` : kind === "year" ? `${y}-01-01` : "";
+  $("#to").value = kind === "all" ? "" : today();
+  render();
+}
+document.querySelectorAll("[data-range]").forEach(b => b.onclick = () => setRange(b.dataset.range));
+["#from","#to"].forEach(s => $(s).onchange = render);
+
+function bars(el, map){
+  const entries = Object.entries(map).sort((a,b) => b[1]-a[1]).slice(0,8);
+  if (!entries.length){ el.innerHTML = '<p class="muted">No sales in this period yet.</p>'; return; }
+  const max = Math.max(...entries.map(e => Math.abs(e[1])), 1);
+  el.innerHTML = entries.map(([k,v]) => `<div><span class="n">${esc(k||"(blank)")}</span><span class="b" style="width:${Math.max(2,Math.abs(v)/max*140)}px;${v<0?"background:var(--bad)":""}"></span><span class="${v<0?"neg":""}">${money(v)}</span></div>`).join("");
+}
+
+function renderDash(){
+  const from = $("#from").value, to = $("#to").value;
+  const inRange = d => d && (!from || d >= from) && (!to || d <= to);
+  const sold = inv.filter(r => r.status === "sold" && inRange(r.sold_date));
+  const gross = sold.reduce((s,r) => s + n(r.sold_price), 0);
+  const cogs = sold.reduce((s,r) => s + n(r.cost), 0);
+  const fs = sold.reduce((s,r) => s + n(r.fees) + n(r.shipping), 0);
+  const itemProfit = gross - cogs - fs;
+  const other = exp.filter(e => inRange(e.date)).reduce((s,e) => s + n(e.amount), 0);
+  const net = itemProfit - other;
+  const onHand = inv.filter(r => r.status === "listed" || r.status === "unlisted");
+  const dts = sold.filter(r => r.acquired_date).map(r => days(r.acquired_date, r.sold_date));
+  const avgDays = dts.length ? Math.round(dts.reduce((a,b)=>a+b,0)/dts.length) : null;
+  const stats = [
+    ["Items sold", sold.length],
+    ["Gross sales", money(gross)],
+    ["Item profit", money(itemProfit), itemProfit<0],
+    ["Other expenses", money(other)],
+    ["Net profit", money(net), net<0],
+    ["Avg profit / sale", sold.length ? money(itemProfit/sold.length) : "—"],
+    ["Avg days to sell", avgDays ?? "—"],
+    ["On hand", `${onHand.length} items · ${money(onHand.reduce((s,r)=>s+n(r.cost),0))} cost`]
+  ];
+  $("#stats").innerHTML = stats.map(([l,v,bad]) => `<div class="stat"><div class="v ${bad?"neg":""}">${esc(v)}</div><div class="l">${l}</div></div>`).join("");
+  const group = key => sold.reduce((m,r) => (m[r[key]] = (m[r[key]]||0) + profit(r), m), {});
+  bars($("#bySource"), group("source"));
+  bars($("#byCategory"), group("category"));
+  bars($("#byPlatform"), group("platform"));
+  const slow = inv.filter(r => r.status === "listed" && r.acquired_date && days(r.acquired_date, today()) >= 60)
+                  .sort((a,b) => a.acquired_date.localeCompare(b.acquired_date));
+  $("#slow").innerHTML = slow.length
+    ? `<table><tr><th>SKU</th><th>Title</th><th>Platform</th><th class="num">Days</th><th class="num">List</th></tr>${slow.map(r => `<tr><td>${esc(r.sku)}</td><td>${esc(r.title)}</td><td>${esc(r.platform)}</td><td class="num">${days(r.acquired_date,today())}</td><td class="num">${money(n(r.list_price))}</td></tr>`).join("")}</table>`
+    : '<p class="muted">Nothing stale. Nice.</p>';
+}
+
+// ---------- inventory ----------
+const invForm = $("#invForm");
+let editing = null, sortKey = "acquired_date", sortDir = -1;
+fillSelect(invForm.category, OPTS.category);
+fillSelect(invForm.condition, OPTS.condition);
+fillSelect(invForm.status, OPTS.status);
+fillSelect(invForm.platform, OPTS.platform);
+$("#invStatus").innerHTML += OPTS.status.map(s => `<option>${s}</option>`).join("");
+invForm.condition.value = "Good";
+invForm.acquired_date.value = today();
+
+invForm.onsubmit = e => {
+  e.preventDefault();
+  const r = Object.fromEntries(INV_COLS.map(c => [c, (invForm[c].value||"").trim()]));
+  if (!r.sku) r.sku = nextSku(r.acquired_date);
+  if (r.status === "sold" && !r.sold_date) r.sold_date = today();
+  const dupe = inv.findIndex(x => x.sku === r.sku);
+  if (editing !== null){
+    if (dupe !== -1 && dupe !== editing){ alert("Another item already uses SKU " + r.sku); return; }
+    inv[editing] = r;
+  } else {
+    if (dupe !== -1){ alert("SKU " + r.sku + " already exists."); return; }
+    inv.push(r);
+  }
+  resetInvForm(); save();
+};
+function resetInvForm(){
+  editing = null; invForm.reset();
+  invForm.condition.value = "Good"; invForm.acquired_date.value = today();
+  $("#invFormTitle").textContent = "Add item"; $("#invCancel").classList.add("hidden");
+}
+$("#invCancel").onclick = resetInvForm;
+$("#invSearch").oninput = renderInv;
+$("#invStatus").onchange = renderInv;
+
+function renderInv(){
+  const q = $("#invSearch").value.toLowerCase(), st = $("#invStatus").value;
+  const rows = inv.map((r,i) => ({r,i}))
+    .filter(({r}) => (!st || r.status === st) && (!q || [r.sku,r.title,r.brand,r.notes,r.source].join(" ").toLowerCase().includes(q)))
+    .sort((a,b) => {
+      const x = a.r[sortKey] ?? "", y = b.r[sortKey] ?? "";
+      const c = NUM_INV.includes(sortKey) ? n(x) - n(y) : String(x).localeCompare(String(y));
+      return c * sortDir;
+    });
+  $("#invCount").textContent = `${rows.length} of ${inv.length} items`;
+  const cols = [["sku","SKU"],["title","Title"],["status","Status"],["platform","Platform"],["source","Source"],["acquired_date","Acquired"],["cost","Cost",1],["list_price","List",1],["sold_price","Sold",1]];
+  $("#invTable").innerHTML = `<tr>${cols.map(([k,l,num]) => `<th data-k="${k}" class="${num?"num":""}">${l}${sortKey===k?(sortDir>0?" ▲":" ▼"):""}</th>`).join("")}<th class="num">Profit</th><th></th></tr>` +
+    rows.map(({r,i}) => `<tr>
+      <td>${esc(r.sku)}</td><td title="${esc(r.notes)}">${esc(r.title)}</td>
+      <td><span class="pill ${esc(r.status)}">${esc(r.status)}</span></td><td>${esc(r.platform)}</td><td>${esc(r.source)}</td><td>${esc(r.acquired_date)}</td>
+      <td class="num">${r.cost!==""?money(n(r.cost)):""}</td><td class="num">${r.list_price!==""?money(n(r.list_price)):""}</td><td class="num">${r.sold_price!==""?money(n(r.sold_price)):""}</td>
+      <td class="num ${r.status==="sold"&&profit(r)<0?"neg":""}">${r.status==="sold"?money(profit(r)):""}</td>
+      <td><button class="btn small ghost" data-edit="${i}">Edit</button> <button class="btn small danger" data-del="${i}">✕</button></td></tr>`).join("");
+  $("#sources").innerHTML = [...new Set(inv.map(r => r.source).filter(Boolean))].map(s => `<option value="${esc(s)}">`).join("");
+}
+$("#invTable").onclick = e => {
+  const t = e.target;
+  if (t.dataset.k){ sortDir = sortKey === t.dataset.k ? -sortDir : 1; sortKey = t.dataset.k; renderInv(); }
+  if (t.dataset.edit){
+    editing = +t.dataset.edit; const r = inv[editing];
+    INV_COLS.forEach(c => invForm[c].value = r[c] ?? "");
+    $("#invFormTitle").textContent = "Edit " + r.sku; $("#invCancel").classList.remove("hidden");
+    invForm.scrollIntoView({behavior:"smooth"});
+  }
+  if (t.dataset.del && confirm("Delete " + inv[+t.dataset.del].sku + "?")){ inv.splice(+t.dataset.del,1); save(); }
+};
+
+// ---------- expenses ----------
+const expForm = $("#expForm");
+fillSelect(expForm.category, OPTS.expCategory);
+expForm.date.value = today();
+expForm.onsubmit = e => {
+  e.preventDefault();
+  exp.push(Object.fromEntries(EXP_COLS.map(c => [c, (expForm[c].value||"").trim()])));
+  expForm.reset(); expForm.date.value = today(); save();
+};
+function renderExp(){
+  const rows = exp.map((r,i) => ({r,i})).sort((a,b) => b.r.date.localeCompare(a.r.date));
+  const total = exp.reduce((s,r) => s + n(r.amount), 0);
+  $("#expTable").innerHTML = `<tr><th>Date</th><th>Category</th><th>Vendor</th><th>Notes</th><th class="num">Amount</th><th></th></tr>` +
+    rows.map(({r,i}) => `<tr><td>${esc(r.date)}</td><td>${esc(r.category)}</td><td>${esc(r.vendor)}</td><td>${esc(r.notes)}</td><td class="num">${money(n(r.amount))}</td><td><button class="btn small danger" data-del="${i}">✕</button></td></tr>`).join("") +
+    `<tr><td colspan="4"><b>Total</b></td><td class="num"><b>${money(total)}</b></td><td></td></tr>`;
+}
+$("#expTable").onclick = e => { const i = e.target.dataset.del; if (i !== undefined && confirm("Delete this expense?")){ exp.splice(+i,1); save(); } };
+
+// ---------- import / export ----------
+$("#expInv").onclick = () => download("inventory.csv", toCSV(inv, INV_COLS));
+$("#expExp").onclick = () => download("expenses.csv", toCSV(exp, EXP_COLS));
+function readFile(input, cb){ const f = input.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { cb(rd.result); input.value = ""; }; rd.readAsText(f); }
+$("#impInv").onchange = e => readFile(e.target, text => {
+  const rows = parseCSV(text);
+  if (!rows.length || !("title" in rows[0])){ $("#impMsg").textContent = "That doesn't look like an inventory.csv (no title column)."; return; }
+  let added = 0, updated = 0;
+  rows.forEach(r => {
+    const clean = Object.fromEntries(INV_COLS.map(c => [c, (r[c]||"").replace(/^\$/,"")]));
+    if (!clean.sku) clean.sku = nextSku(clean.acquired_date);
+    if (!OPTS.status.includes(clean.status)) clean.status = clean.sold_price ? "sold" : "unlisted";
+    const j = inv.findIndex(x => x.sku === clean.sku);
+    if (j >= 0){ inv[j] = clean; updated++; } else { inv.push(clean); added++; }
+  });
+  save(); $("#impMsg").textContent = `Inventory: ${added} added, ${updated} updated.`;
+});
+$("#impExp").onchange = e => readFile(e.target, text => {
+  const rows = parseCSV(text);
+  if (!rows.length || !("amount" in rows[0])){ $("#impMsg").textContent = "That doesn't look like an expenses.csv (no amount column)."; return; }
+  rows.forEach(r => exp.push(Object.fromEntries(EXP_COLS.map(c => [c, (r[c]||"").replace(/^\$/,"")]))));
+  save(); $("#impMsg").textContent = `Expenses: ${rows.length} added.`;
+});
+$("#wipe").onclick = () => { if (confirm("Delete ALL inventory and expenses in this browser? Export first if you want a backup.")){ inv = []; exp = []; save(); } };
+$("#demo").onclick = () => {
+  if (inv.length && !confirm("Add sample data to your existing data?")) return;
+  const d = k => { const x = new Date(); x.setDate(x.getDate()-k); return x.toISOString().slice(0,10); };
+  const s = (sku,title,category,brand,source,acq,cost,list,status,platform,sold,sp,fees,ship) =>
+    ({sku,title,category,brand,size:"",condition:"Good",source,acquired_date:d(acq),cost,list_price:list,status,platform,sold_date:sold===null?"":d(sold),sold_price:sp,fees,shipping:ship,notes:"sample"});
+  inv.push(
+    s("DEMO-001","Levi's 501 Jeans 32x30 Vintage USA","Clothing","Levi's","Goodwill",40,"6.99","45","sold","eBay",12,"42","5.60","7.50"),
+    s("DEMO-002","Pyrex Butterprint Mixing Bowl 403","Home","Pyrex","Estate sale",35,"4","38","sold","Facebook",5,"35","0","0"),
+    s("DEMO-003","Patagonia Synchilla Fleece Pullover M","Clothing","Patagonia","Goodwill bins",25,"3","65","sold","Poshmark",3,"60","12","0"),
+    s("DEMO-004","Nintendo DS Lite Console Pink","Electronics","Nintendo","Salvation Army",80,"12","70","listed","Mercari",null,"","",""),
+    s("DEMO-005","Le Creuset Stoneware Mug Set of 2","Home","Le Creuset","Goodwill",3,"5","","unlisted","",null,"","","")
+  );
+  exp.push({date:d(10),category:"Supplies",amount:"24.50",vendor:"Uline",notes:"poly mailers (sample)"},{date:d(4),category:"Mileage",amount:"18.20",vendor:"",notes:"sourcing trip (sample)"});
+  save();
+};
+
+function render(){ renderDash(); renderInv(); renderExp(); }
+setRange("all");
+</script>
+</body>
+</html>
