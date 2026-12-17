@@ -4,6 +4,10 @@
 
 No subscription. No account. Your data stays yours.
 
+**▶ [Try the tracker live](https://gevdaddy.github.io/reseller-kit/tracker/)** (click *Import / Export → Load sample data*)
+
+![Reseller Kit tracker dashboard](docs/tracker-preview.svg)
+
 ---
 
 ## What's inside
@@ -22,7 +26,7 @@ No subscription. No account. Your data stays yours.
 
 A single-page app: inventory, sales, expenses and a profit dashboard (profit by store, category and platform, slow movers, days to sell). Works offline, saves in your browser, imports and exports CSV.
 
-**Try it:** open `tracker/index.html` in any browser, or use the hosted version at `https://<your-username>.github.io/reseller-kit/tracker/` (see "Host it free" below). Click **Import / Export → Load sample data** to look around.
+**Try it:** use the live version at https://gevdaddy.github.io/reseller-kit/tracker/, or open `tracker/index.html` in any browser. Click **Import / Export → Load sample data** to look around.
 
 ### 🔗 They work together
 
@@ -39,7 +43,7 @@ The skills and the tracker share one simple CSV format ([docs/csv-format.md](doc
 
 **Claude Code:**
 ```bash
-git clone https://github.com/<your-username>/reseller-kit.git
+git clone https://github.com/GevDaddy/reseller-kit.git
 cp -r reseller-kit/skills/* ~/.claude/skills/
 ```
 
@@ -49,13 +53,13 @@ Then just talk to Claude normally: "log my haul", "price this", "how did I do th
 
 ## Host the tracker free (GitHub Pages)
 
-Fork this repo → **Settings → Pages** → Source: `main` branch, `/ (root)` → Save. Your tracker will be at `https://<your-username>.github.io/reseller-kit/tracker/`.
+Want your own copy? Fork this repo → **Settings → Pages** → Source: `main` branch, `/ (root)` → Save. Your tracker will be at `https://<your-username>.github.io/reseller-kit/tracker/`.
 
 ---
 
 ## Contributing
 
-New here? Great. Check [docs/good-first-issues.md](docs/good-first-issues.md) and [CONTRIBUTING.md](CONTRIBUTING.md). Ideas especially welcome from people who actually flip: new platforms, new skills (bundling, cross-listing, sourcing trips), and tracker features.
+New here? Great. Pick one of the [good first issues](https://github.com/GevDaddy/reseller-kit/labels/good%20first%20issue) (most need no coding) and read [CONTRIBUTING.md](CONTRIBUTING.md). Ideas especially welcome from people who actually flip: new platforms, new skills (bundling, cross-listing, sourcing trips), and tracker features.
 
 ⭐ **If this saves you time, star the repo.** It helps other resellers find it.
 
